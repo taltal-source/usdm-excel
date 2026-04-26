@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from . import md_parser, md_writer, xlsx_reader, xlsx_writer
+from .model import Document
 from .validate import validate
 
 
@@ -58,27 +59,38 @@ def _check_roundtrip_xlsx(xlsx_path: Path, md_path: Path) -> int:
     return 0
 
 
-def _diff_docs(a, b) -> list[str]:
+def _diff_docs(a: Document, b: Document) -> list[str]:
     diffs: list[str] = []
     if a.title != b.title:
         diffs.append(f'title: {a.title!r} != {b.title!r}')
     if len(a.requirements) != len(b.requirements):
-        diffs.append(f'要求数: {len(a.requirements)} != {len(b.requirements)}')
+        diffs.append(f'大要求数: {len(a.requirements)} != {len(b.requirements)}')
         return diffs
     for ra, rb in zip(a.requirements, b.requirements):
         prefix = f'[{ra.id}]'
-        for attr in ('id', 'text', 'reason', 'description'):
+        for attr in ('id', 'text', 'background'):
             va, vb = getattr(ra, attr), getattr(rb, attr)
             if va != vb:
                 diffs.append(f'{prefix} {attr}: {va!r} != {vb!r}')
-        if len(ra.specs) != len(rb.specs):
-            diffs.append(f'{prefix} 仕様数: {len(ra.specs)} != {len(rb.specs)}')
+        if ra.user_story != rb.user_story:
+            diffs.append(f'{prefix} user_story: {ra.user_story!r} != {rb.user_story!r}')
+        if len(ra.sub_requirements) != len(rb.sub_requirements):
+            diffs.append(f'{prefix} 小要求数: {len(ra.sub_requirements)} != {len(rb.sub_requirements)}')
             continue
-        for sa, sb in zip(ra.specs, rb.specs):
-            for attr in ('id', 'text', 'confirm'):
-                va, vb = getattr(sa, attr), getattr(sb, attr)
+        for sra, srb in zip(ra.sub_requirements, rb.sub_requirements):
+            srprefix = f'{prefix}[{sra.id}]'
+            for attr in ('id', 'text', 'reason', 'description'):
+                va, vb = getattr(sra, attr), getattr(srb, attr)
                 if va != vb:
-                    diffs.append(f'{prefix}[{sa.id}] {attr}: {va!r} != {vb!r}')
+                    diffs.append(f'{srprefix} {attr}: {va!r} != {vb!r}')
+            if len(sra.specs) != len(srb.specs):
+                diffs.append(f'{srprefix} 仕様数: {len(sra.specs)} != {len(srb.specs)}')
+                continue
+            for sa, sb in zip(sra.specs, srb.specs):
+                for attr in ('id', 'text', 'confirm'):
+                    va, vb = getattr(sa, attr), getattr(sb, attr)
+                    if va != vb:
+                        diffs.append(f'{srprefix}[{sa.id}] {attr}: {va!r} != {vb!r}')
     return diffs
 
 
@@ -89,14 +101,21 @@ _INIT_TEMPLATE = """\
 > - version: 0.1
 > - updated: {today}
 
-## REQ-001 要求テキストをここに入力
+## REQ-001 大要求テキストをここに入力
+
+- **背景**: 背景をここに入力
+- **ユーザーストーリー**:
+  1. ユーザーが○○する
+  2. システムが××する
+
+### REQ-001-01 小要求テキストをここに入力
 
 - **理由**: 理由をここに入力
 - **説明**: 補足説明をここに入力
 
-### 仕様
+#### 仕様
 
-- **SPEC-001-01** 仕様テキストをここに入力
+- **SPEC-001-01-01** 仕様テキストをここに入力
   - 確認方法: 手動確認
 """
 
