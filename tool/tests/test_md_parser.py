@@ -14,29 +14,42 @@ def test_meta(sample_md_text):
 
 def test_requirement_count(sample_md_text):
     doc = md_parser.parse(sample_md_text)
-    assert len(doc.requirements) == 3
+    assert len(doc.requirements) == 2
 
 
 def test_requirement_fields(sample_md_text):
     doc = md_parser.parse(sample_md_text)
     req = doc.requirements[0]
     assert req.id == 'REQ-001'
-    assert req.text == 'ユーザが認証できること'
-    assert req.reason is not None
-    assert req.description is not None
+    assert req.text == 'ユーザ認証ができること'
+    assert req.background is not None
+    assert len(req.user_story) == 3
+
+
+def test_sub_requirement_count(sample_md_text):
+    doc = md_parser.parse(sample_md_text)
+    assert len(doc.requirements[0].sub_requirements) == 2
+    assert len(doc.requirements[1].sub_requirements) == 2
+
+
+def test_sub_requirement_fields(sample_md_text):
+    doc = md_parser.parse(sample_md_text)
+    subreq = doc.requirements[0].sub_requirements[0]
+    assert subreq.id == 'REQ-001-01'
+    assert subreq.reason is not None
+    assert subreq.description is not None
 
 
 def test_spec_count(sample_md_text):
     doc = md_parser.parse(sample_md_text)
-    assert len(doc.requirements[0].specs) == 3
-    assert len(doc.requirements[1].specs) == 2
-    assert len(doc.requirements[2].specs) == 2
+    assert len(doc.requirements[0].sub_requirements[0].specs) == 2
+    assert len(doc.requirements[0].sub_requirements[1].specs) == 2
 
 
 def test_spec_fields(sample_md_text):
     doc = md_parser.parse(sample_md_text)
-    spec = doc.requirements[0].specs[0]
-    assert spec.id == 'SPEC-001-01'
+    spec = doc.requirements[0].sub_requirements[0].specs[0]
+    assert spec.id == 'SPEC-001-01-01'
     assert spec.confirm == 'E2Eテスト'
 
 
@@ -46,8 +59,8 @@ def test_empty_document():
     assert doc.requirements == []
 
 
-def test_requirement_without_specs():
-    md = '# テスト\n\n## REQ-001 要求だけ\n\n- **理由**: 理由\n'
+def test_requirement_without_sub_requirements():
+    md = '# テスト\n\n## REQ-001 大要求だけ\n\n- **背景**: 背景\n'
     doc = md_parser.parse(md)
     assert len(doc.requirements) == 1
-    assert doc.requirements[0].specs == []
+    assert doc.requirements[0].sub_requirements == []

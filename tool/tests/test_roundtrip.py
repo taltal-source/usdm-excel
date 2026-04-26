@@ -11,22 +11,33 @@ def _docs_equal(a, b) -> list[str]:
     if a.meta != b.meta:
         diffs.append(f'meta: {a.meta!r} vs {b.meta!r}')
     if len(a.requirements) != len(b.requirements):
-        diffs.append(f'要求数: {len(a.requirements)} vs {len(b.requirements)}')
+        diffs.append(f'大要求数: {len(a.requirements)} vs {len(b.requirements)}')
         return diffs
     for ra, rb in zip(a.requirements, b.requirements):
         prefix = ra.id
-        for attr in ('id', 'text', 'reason', 'description'):
+        for attr in ('id', 'text', 'background'):
             va, vb = getattr(ra, attr), getattr(rb, attr)
             if va != vb:
                 diffs.append(f'{prefix}.{attr}: {va!r} vs {vb!r}')
-        if len(ra.specs) != len(rb.specs):
-            diffs.append(f'{prefix} 仕様数: {len(ra.specs)} vs {len(rb.specs)}')
+        if ra.user_story != rb.user_story:
+            diffs.append(f'{prefix}.user_story: {ra.user_story!r} vs {rb.user_story!r}')
+        if len(ra.sub_requirements) != len(rb.sub_requirements):
+            diffs.append(f'{prefix} 小要求数: {len(ra.sub_requirements)} vs {len(rb.sub_requirements)}')
             continue
-        for sa, sb in zip(ra.specs, rb.specs):
-            for attr in ('id', 'text', 'confirm'):
-                va, vb = getattr(sa, attr), getattr(sb, attr)
+        for sra, srb in zip(ra.sub_requirements, rb.sub_requirements):
+            srprefix = f'{prefix}[{sra.id}]'
+            for attr in ('id', 'text', 'reason', 'description'):
+                va, vb = getattr(sra, attr), getattr(srb, attr)
                 if va != vb:
-                    diffs.append(f'{prefix}[{sa.id}].{attr}: {va!r} vs {vb!r}')
+                    diffs.append(f'{srprefix}.{attr}: {va!r} vs {vb!r}')
+            if len(sra.specs) != len(srb.specs):
+                diffs.append(f'{srprefix} 仕様数: {len(sra.specs)} vs {len(srb.specs)}')
+                continue
+            for sa, sb in zip(sra.specs, srb.specs):
+                for attr in ('id', 'text', 'confirm'):
+                    va, vb = getattr(sa, attr), getattr(sb, attr)
+                    if va != vb:
+                        diffs.append(f'{srprefix}[{sa.id}].{attr}: {va!r} vs {vb!r}')
     return diffs
 
 
