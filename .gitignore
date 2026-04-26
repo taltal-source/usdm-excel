@@ -13,12 +13,9 @@ dist/
 build/
 *.egg-info/
 
-# Generated Excel outputs
-*.xlsx
+# 案件成果物 (Excel は MD から生成可能)
+requirements.xlsx
 
 # OS
 .DS_Store
 Thumbs.db
-
-# Accidental artifacts
--

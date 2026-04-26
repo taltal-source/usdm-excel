@@ -1,0 +1,22 @@
+[project]
+name = "usdm-excel"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+usdm = "usdm_excel.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
