@@ -1,0 +1,104 @@
+import argparse
+import sys
+from pathlib import Path
+
+from . import md_parser, md_writer, xlsx_reader, xlsx_writer
+
+
+def cmd_md2xlsx(args: argparse.Namespace) -> int:
+    src = Path(args.input)
+    dst = Path(args.output) if args.output else src.with_suffix('.xlsx')
+    doc = md_parser.parse(src.read_text(encoding='utf-8'))
+    xlsx_writer.write(doc, dst)
+    print(f'書き出し完了: {dst}')
+    if args.check:
+        return _check_roundtrip_md(src, dst)
+    return 0
+
+
+def cmd_xlsx2md(args: argparse.Namespace) -> int:
+    src = Path(args.input)
+    dst = Path(args.output) if args.output else src.with_suffix('.md')
+    doc = xlsx_reader.read(src)
+    text = md_writer.write(doc)
+    dst.write_text(text, encoding='utf-8')
+    print(f'書き出し完了: {dst}')
+    if args.check:
+        return _check_roundtrip_xlsx(src, dst)
+    return 0
+
+
+def _check_roundtrip_md(md_path: Path, xlsx_path: Path) -> int:
+    """MD → XLSX → MD の往復で IR が同一かチェック"""
+    doc_orig = md_parser.parse(md_path.read_text(encoding='utf-8'))
+    doc_back = xlsx_reader.read(xlsx_path)
+    diffs = _diff_docs(doc_orig, doc_back)
+    if diffs:
+        print('⚠️  round-trip 差分あり:', file=sys.stderr)
+        for d in diffs:
+            print(f'  {d}', file=sys.stderr)
+        return 1
+    print('round-trip OK')
+    return 0
+
+
+def _check_roundtrip_xlsx(xlsx_path: Path, md_path: Path) -> int:
+    """XLSX → MD → XLSX の往復で IR が同一かチェック"""
+    doc_orig = xlsx_reader.read(xlsx_path)
+    doc_back = md_parser.parse(md_path.read_text(encoding='utf-8'))
+    diffs = _diff_docs(doc_orig, doc_back)
+    if diffs:
+        print('⚠️  round-trip 差分あり:', file=sys.stderr)
+        for d in diffs:
+            print(f'  {d}', file=sys.stderr)
+        return 1
+    print('round-trip OK')
+    return 0
+
+
+def _diff_docs(a, b) -> list[str]:
+    diffs: list[str] = []
+    if a.title != b.title:
+        diffs.append(f'title: {a.title!r} != {b.title!r}')
+    if len(a.requirements) != len(b.requirements):
+        diffs.append(f'要求数: {len(a.requirements)} != {len(b.requirements)}')
+        return diffs
+    for ra, rb in zip(a.requirements, b.requirements):
+        prefix = f'[{ra.id}]'
+        for attr in ('id', 'text', 'reason', 'description'):
+            va, vb = getattr(ra, attr), getattr(rb, attr)
+            if va != vb:
+                diffs.append(f'{prefix} {attr}: {va!r} != {vb!r}')
+        if len(ra.specs) != len(rb.specs):
+            diffs.append(f'{prefix} 仕様数: {len(ra.specs)} != {len(rb.specs)}')
+            continue
+        for sa, sb in zip(ra.specs, rb.specs):
+            for attr in ('id', 'text', 'confirm'):
+                va, vb = getattr(sa, attr), getattr(sb, attr)
+                if va != vb:
+                    diffs.append(f'{prefix}[{sa.id}] {attr}: {va!r} != {vb!r}')
+    return diffs
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog='usdm',
+        description='USDM Markdown ↔ Excel 変換ツール',
+    )
+    sub = parser.add_subparsers(dest='command', required=True)
+
+    p_md2xlsx = sub.add_parser('md2xlsx', help='Markdown を Excel に変換')
+    p_md2xlsx.add_argument('input', help='入力 .md ファイル')
+    p_md2xlsx.add_argument('-o', '--output', help='出力 .xlsx ファイル (省略時: 入力と同名)')
+    p_md2xlsx.add_argument('--check', action='store_true', help='round-trip 検証')
+
+    p_xlsx2md = sub.add_parser('xlsx2md', help='Excel を Markdown に変換')
+    p_xlsx2md.add_argument('input', help='入力 .xlsx ファイル')
+    p_xlsx2md.add_argument('-o', '--output', help='出力 .md ファイル (省略時: 入力と同名)')
+    p_xlsx2md.add_argument('--check', action='store_true', help='round-trip 検証')
+
+    args = parser.parse_args()
+    if args.command == 'md2xlsx':
+        sys.exit(cmd_md2xlsx(args))
+    elif args.command == 'xlsx2md':
+        sys.exit(cmd_xlsx2md(args))
